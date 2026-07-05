@@ -30,27 +30,27 @@ $ find . -type f -size +1G -mtime -7        ← lands in your prompt, ready to e
 **Manual:**
 
 ```zsh
-git clone https://github.com/YOUR_USER/plz ~/.zsh/plz
+git clone https://github.com/LS-Limalogic/plz ~/.zsh/plz
 echo 'source ~/.zsh/plz/plz.plugin.zsh' >> ~/.zshrc
 ```
 
 **zinit:**
 
 ```zsh
-zinit light YOUR_USER/plz
+zinit light LS-Limalogic/plz
 ```
 
 **oh-my-zsh:**
 
 ```zsh
-git clone https://github.com/YOUR_USER/plz ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/plz
+git clone https://github.com/LS-Limalogic/plz ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/plz
 # then add plz to the plugins=(...) array in .zshrc
 ```
 
 **antidote:**
 
 ```
-YOUR_USER/plz
+LS-Limalogic/plz
 ```
 
 > This must be a sourced plugin, not a standalone script — a subprocess cannot push text into its parent shell's prompt buffer or register ZLE widgets.
