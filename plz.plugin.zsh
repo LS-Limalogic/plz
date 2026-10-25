@@ -6,8 +6,8 @@
 # ---------------------------------------------------------------------------
 # Config — override any of these in .zshrc *before* sourcing this file
 # ---------------------------------------------------------------------------
-: ${PLZ_MODEL:=claude-haiku-4-5}                 # fast default model
-: ${PLZ_MODEL_SMART:=claude-sonnet-4-6}          # escalation model (-s flag)
+: ${PLZ_MODEL:=claude-sonnet-5-5}                # fast default model
+: ${PLZ_MODEL_SMART:=claude-opus-5-5}            # escalation model (-s flag)
 : ${PLZ_MAX_TOKENS:=1024}
 : ${PLZ_TIMEOUT:=30}                             # curl timeout, seconds
 : ${PLZ_HISTORY_FILE:=${XDG_DATA_HOME:-$HOME/.local/share}/plz/history.tsv}
@@ -93,7 +93,7 @@ Usage:
 Flags:
   -e    show a one-line explanation before inserting the command
   -c    include context (cwd, files, git state) in the request
-  -s    use the smart model (Sonnet) for complex requests
+  -s    use the smart model (Opus) for complex requests
   -h    show this help
 
 Config (env vars, set before sourcing): PLZ_MODEL, PLZ_MODEL_SMART,

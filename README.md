@@ -15,7 +15,7 @@ $ find . -type f -size +1G -mtime -7        ← lands in your prompt, ready to e
 - **Answer mode** — pipe anything into it: `docker logs app | plz why is this crashing`
 - **`-e` explain** — one-line explanation printed before the command is inserted
 - **`-c` context** — includes cwd, file listing, and git state in the request
-- **`-s` smart model** — escalate to Sonnet for complex multi-stage pipelines
+- **`-s` smart model** — escalate to Opus for complex multi-stage pipelines
 - **Danger flagging** — destructive-looking commands (`rm -rf`, `dd`, `mkfs`, …) get a red warning
 - **Usage log** — every prompt/command pair appended to a TSV file (a grep-able personal snippet archive)
 
@@ -68,7 +68,7 @@ Ctrl-X p                   ZLE widget: convert the current line in-place
 |------|--------|
 | `-e` | show a one-line explanation before inserting the command |
 | `-c` | include context (cwd, files, git state) in the request |
-| `-s` | use the smart model (Sonnet) for complex requests |
+| `-s` | use the smart model (Opus) for complex requests |
 | `-h` | help |
 
 Examples:
@@ -87,8 +87,8 @@ Set before sourcing the plugin (all optional):
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `PLZ_MODEL` | `claude-haiku-4-5` | default (fast) model |
-| `PLZ_MODEL_SMART` | `claude-sonnet-4-6` | model used with `-s` |
+| `PLZ_MODEL` | `claude-sonnet-5-5` | default (fast) model |
+| `PLZ_MODEL_SMART` | `claude-opus-5-5` | model used with `-s` |
 | `PLZ_MAX_TOKENS` | `1024` | response token cap |
 | `PLZ_TIMEOUT` | `30` | curl timeout (seconds) |
 | `PLZ_HISTORY_FILE` | `~/.local/share/plz/history.tsv` | usage log path |
