@@ -89,6 +89,7 @@ Set before sourcing the plugin (all optional):
 |----------|---------|---------|
 | `PLZ_MODEL` | `claude-sonnet-5-5` | default (fast) model |
 | `PLZ_MODEL_SMART` | `claude-opus-5-5` | model used with `-s` |
+| `PLZ_MODEL_THINKING` | `between_tools` | `thinking.type` sent with `PLZ_MODEL` (`between_tools` = thinking off on Sonnet 5.5); empty = API default |
 | `PLZ_MAX_TOKENS` | `1024` | response token cap |
 | `PLZ_TIMEOUT` | `30` | curl timeout (seconds) |
 | `PLZ_HISTORY_FILE` | `~/.local/share/plz/history.tsv` | usage log path |

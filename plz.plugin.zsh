@@ -8,6 +8,7 @@
 # ---------------------------------------------------------------------------
 : ${PLZ_MODEL:=claude-sonnet-5-5}                # fast default model
 : ${PLZ_MODEL_SMART:=claude-opus-5-5}            # escalation model (-s flag)
+: ${PLZ_MODEL_THINKING=between_tools}            # thinking.type for PLZ_MODEL; empty = API default
 : ${PLZ_MAX_TOKENS:=1024}
 : ${PLZ_TIMEOUT:=30}                             # curl timeout, seconds
 : ${PLZ_HISTORY_FILE:=${XDG_DATA_HOME:-$HOME/.local/share}/plz/history.tsv}
@@ -25,18 +26,19 @@ typeset -g _PLZ_SYS_ANSWER='You are a terse terminal assistant. Explain the prov
 # Internals
 # ---------------------------------------------------------------------------
 
-# _plz_request <system_prompt> <user_message> <model>
+# _plz_request <system_prompt> <user_message> <model> [thinking_type]
 # Prints the model's text response to stdout. Returns 1 on any failure.
 _plz_request() {
     emulate -L zsh
-    local sys="$1" msg="$2" model="$3"
+    local sys="$1" msg="$2" model="$3" thinking="$4"
     local payload response
 
     payload=$(jq -n \
         --arg sys "$sys" --arg msg "$msg" --arg model "$model" \
-        --argjson max "$PLZ_MAX_TOKENS" \
+        --arg thinking "$thinking" --argjson max "$PLZ_MAX_TOKENS" \
         '{model: $model, max_tokens: $max, system: $sys,
-          messages: [{role: "user", content: $msg}]}') || return 1
+          messages: [{role: "user", content: $msg}]}
+         + (if $thinking != "" then {thinking: {type: $thinking}} else {} end)') || return 1
 
     response=$(curl -s --fail-with-body --max-time "$PLZ_TIMEOUT" \
         https://api.anthropic.com/v1/messages \
@@ -48,8 +50,9 @@ _plz_request() {
         return 1
     }
 
-    # Extract text; defensively strip markdown fences if the model ignores the prompt
-    jq -r '.content[0].text // empty' <<< "$response" \
+    # Extract text blocks (newer models may emit a thinking block first);
+    # defensively strip markdown fences if the model ignores the prompt
+    jq -r '[.content[]? | select(.type == "text") | .text] | join("")' <<< "$response" \
         | sed -e 's/^```[a-z]*$//' -e 's/^```$//' \
         | sed -e '/./,$!d'   # drop leading blank lines
 }
@@ -97,7 +100,7 @@ Flags:
   -h    show this help
 
 Config (env vars, set before sourcing): PLZ_MODEL, PLZ_MODEL_SMART,
-  PLZ_MAX_TOKENS, PLZ_TIMEOUT, PLZ_HISTORY_FILE, PLZ_KEYBIND, PLZ_API_KEY
+  PLZ_MODEL_THINKING, PLZ_MAX_TOKENS, PLZ_TIMEOUT, PLZ_HISTORY_FILE, PLZ_KEYBIND, PLZ_API_KEY
 History log: $PLZ_HISTORY_FILE (timestamp<TAB>prompt<TAB>command)
 EOF
 }
@@ -124,14 +127,14 @@ plz() {
         return 1
     fi
 
-    local model=$PLZ_MODEL
-    (( $#o_smart )) && model=$PLZ_MODEL_SMART
+    local model=$PLZ_MODEL thinking=$PLZ_MODEL_THINKING
+    (( $#o_smart )) && { model=$PLZ_MODEL_SMART; thinking= }
 
     # ---- answer mode: stdin is a pipe, not a terminal --------------------
     if [[ ! -t 0 ]]; then
         local input question="${*:-Explain this.}"
         input=$(cat)
-        _plz_request "$_PLZ_SYS_ANSWER" "$question"$'\n\n'"$input" "$model"
+        _plz_request "$_PLZ_SYS_ANSWER" "$question"$'\n\n'"$input" "$model" "$thinking"
         return $?
     fi
 
@@ -161,13 +164,13 @@ plz() {
     # ---- request -----------------------------------------------------------
     local cmd why raw
     if (( $#o_explain )); then
-        raw=$(_plz_request "$_PLZ_SYS_JSON" "$prompt" "$model") || return 1
+        raw=$(_plz_request "$_PLZ_SYS_JSON" "$prompt" "$model" "$thinking") || return 1
         cmd=$(jq -r '.cmd // empty' <<< "$raw" 2>/dev/null)
         why=$(jq -r '.why // empty' <<< "$raw" 2>/dev/null)
         [[ -z "$cmd" ]] && cmd="$raw"    # fallback: model returned plain text
         [[ -n "$why" ]] && print -P "%F{cyan}${why}%f" >&2
     else
-        cmd=$(_plz_request "$_PLZ_SYS_CMD" "$prompt" "$model") || return 1
+        cmd=$(_plz_request "$_PLZ_SYS_CMD" "$prompt" "$model" "$thinking") || return 1
     fi
 
     if [[ -z "$cmd" ]]; then
@@ -189,7 +192,7 @@ plz-widget() {
     local q="$BUFFER" cmd
     [[ -z "$q" ]] && return 0
     zle -M "plz: thinking…"
-    cmd=$(_plz_request "$_PLZ_SYS_CMD" "$q" "$PLZ_MODEL") || { zle -M "plz: request failed"; return 1 }
+    cmd=$(_plz_request "$_PLZ_SYS_CMD" "$q" "$PLZ_MODEL" "$PLZ_MODEL_THINKING") || { zle -M "plz: request failed"; return 1 }
     if [[ -z "$cmd" ]]; then
         zle -M "plz: empty response"
         return 1
