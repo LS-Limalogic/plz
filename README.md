@@ -12,7 +12,8 @@ $ find . -type f -size +1G -mtime -7        ← lands in your prompt, ready to e
 - **Prompt buffer insertion** — generated commands land in your zsh line editor via `print -z`, never auto-executed
 - **ZLE widget** (`Ctrl-X p`) — type a question directly at the prompt, hit the hotkey, it's replaced in-place by the command
 - **`plz fix`** — repairs your last failed command using its exit code
-- **Answer mode** — pipe anything into it: `docker logs app | plz why is this crashing`
+- **Explain mode** — pipe anything in for a short explanation: `npm test 2>&1 | plz`, or focused: `docker logs app | plz -e why is this crashing`
+- **Answer mode** — pipe input plus an instruction, get the result as plain text: `cat data.csv | plz convert to json > out.json`
 - **`-e` explain** — one-line explanation printed before the command is inserted
 - **`-c` context** — includes cwd, file listing, and git state in the request
 - **`-s` smart model** — escalate to Opus for complex multi-stage pipelines
@@ -60,13 +61,15 @@ LS-Limalogic/plz
 ```
 plz [flags] <request>      generate a command → lands in your prompt buffer
 plz [flags] fix            fix the last failed command (uses its exit code)
-<cmd> | plz [question]     answer mode: explain piped input (logs, errors)
+<cmd> | plz                explain mode: short explanation of piped input
+<cmd> | plz -e [question]  explain mode, optionally focused on a question
+<cmd> | plz <instruction>  answer mode: carry out the instruction on piped input
 Ctrl-X p                   ZLE widget: convert the current line in-place
 ```
 
 | Flag | Effect |
 |------|--------|
-| `-e` | show a one-line explanation before inserting the command |
+| `-e` | show a one-line explanation before inserting the command; with piped input, force explain mode |
 | `-c` | include context (cwd, files, git state) in the request |
 | `-s` | use the smart model (Opus) for complex requests |
 | `-h` | help |
@@ -77,7 +80,8 @@ Examples:
 plz kill whatever is using port 8080
 plz -e -c compress this folder excluding node_modules
 plz -s convert all mov files to mp4, keep audio, parallel with 4 jobs
-kubectl describe pod api-7f9 | plz why is this pod pending
+kubectl describe pod api-7f9 | plz -e why is this pod pending
+man rsync | col -b | plz list the flags that preserve metadata
 plz fix                      # after a command just failed
 ```
 
@@ -91,6 +95,7 @@ Set before sourcing the plugin (all optional):
 | `PLZ_MODEL_SMART` | `claude-opus-5-5` | model used with `-s` |
 | `PLZ_MODEL_THINKING` | `between_tools` | `thinking.type` sent with `PLZ_MODEL` (`between_tools` = thinking off on Sonnet 5.5); empty = API default |
 | `PLZ_MAX_TOKENS` | `1024` | response token cap |
+| `PLZ_MAX_TOKENS_ANSWER` | `4096` | response token cap in answer mode |
 | `PLZ_TIMEOUT` | `30` | curl timeout (seconds) |
 | `PLZ_HISTORY_FILE` | `~/.local/share/plz/history.tsv` | usage log path |
 | `PLZ_KEYBIND` | `^Xp` | ZLE widget hotkey; empty string disables |

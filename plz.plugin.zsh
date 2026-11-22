@@ -10,6 +10,7 @@
 : ${PLZ_MODEL_SMART:=claude-opus-5-5}            # escalation model (-s flag)
 : ${PLZ_MODEL_THINKING=between_tools}            # thinking.type for PLZ_MODEL; empty = API default
 : ${PLZ_MAX_TOKENS:=1024}
+: ${PLZ_MAX_TOKENS_ANSWER:=4096}                 # answer mode: summaries/conversions run longer
 : ${PLZ_TIMEOUT:=30}                             # curl timeout, seconds
 : ${PLZ_HISTORY_FILE:=${XDG_DATA_HOME:-$HOME/.local/share}/plz/history.tsv}
 : ${PLZ_KEYBIND:=^Xp}                            # ZLE widget hotkey; empty to disable
@@ -20,22 +21,23 @@
 # ---------------------------------------------------------------------------
 typeset -g _PLZ_SYS_CMD='You are a zsh command generator: convert the user'\''s natural language request into a single valid zsh command for macOS. Output only the raw command — no explanation, no markdown, no backticks.'
 typeset -g _PLZ_SYS_JSON='You are a zsh command generator for macOS. Respond with strict JSON only, no markdown fences: {"cmd": "<single valid zsh command>", "why": "<one short sentence: what it does and any non-obvious flag>"}'
-typeset -g _PLZ_SYS_ANSWER='You are a terse terminal assistant. Explain the provided input (error message, log, command output) concisely in a few short sentences. Plain text only, no markdown.'
+typeset -g _PLZ_SYS_EXPLAIN='You are a terse terminal assistant. Explain the provided input (error message, log, command output) concisely in a few short sentences. Plain text only, no markdown.'
+typeset -g _PLZ_SYS_ANSWER='You are a terminal assistant. Carry out the user'\''s instruction on the provided input (command output, log, man page, file contents). Output only the result, at whatever length the instruction needs, with no preamble. Plain text only, no markdown: the output may be read in a terminal or redirected to a file.'
 
 # ---------------------------------------------------------------------------
 # Internals
 # ---------------------------------------------------------------------------
 
-# _plz_request <system_prompt> <user_message> <model> [thinking_type]
+# _plz_request <system_prompt> <user_message> <model> [thinking_type] [max_tokens]
 # Prints the model's text response to stdout. Returns 1 on any failure.
 _plz_request() {
     emulate -L zsh
-    local sys="$1" msg="$2" model="$3" thinking="$4"
+    local sys="$1" msg="$2" model="$3" thinking="$4" max="${5:-$PLZ_MAX_TOKENS}"
     local payload response
 
     payload=$(jq -n \
         --arg sys "$sys" --arg msg "$msg" --arg model "$model" \
-        --arg thinking "$thinking" --argjson max "$PLZ_MAX_TOKENS" \
+        --arg thinking "$thinking" --argjson max "$max" \
         '{model: $model, max_tokens: $max, system: $sys,
           messages: [{role: "user", content: $msg}]}
          + (if $thinking != "" then {thinking: {type: $thinking}} else {} end)') || return 1
@@ -90,17 +92,20 @@ plz — natural language → zsh commands (Claude-powered)
 Usage:
   plz [flags] <request>      generate a command → lands in your prompt buffer
   plz [flags] fix            fix the last failed command (uses its exit code)
-  <cmd> | plz [question]     answer mode: explain piped input (logs, errors)
+  <cmd> | plz                explain mode: short explanation of piped input
+  <cmd> | plz -e [question]  explain mode, optionally focused on a question
+  <cmd> | plz <instruction>  answer mode: carry out the instruction on piped input
   Ctrl-X p                   ZLE widget: convert the current line in-place
 
 Flags:
   -e    show a one-line explanation before inserting the command
+        (with piped input: force explain mode)
   -c    include context (cwd, files, git state) in the request
   -s    use the smart model (Opus) for complex requests
   -h    show this help
 
 Config (env vars, set before sourcing): PLZ_MODEL, PLZ_MODEL_SMART,
-  PLZ_MODEL_THINKING, PLZ_MAX_TOKENS, PLZ_TIMEOUT, PLZ_HISTORY_FILE, PLZ_KEYBIND, PLZ_API_KEY
+  PLZ_MODEL_THINKING, PLZ_MAX_TOKENS, PLZ_MAX_TOKENS_ANSWER, PLZ_TIMEOUT, PLZ_HISTORY_FILE, PLZ_KEYBIND, PLZ_API_KEY
 History log: $PLZ_HISTORY_FILE (timestamp<TAB>prompt<TAB>command)
 EOF
 }
@@ -130,11 +135,19 @@ plz() {
     local model=$PLZ_MODEL thinking=$PLZ_MODEL_THINKING
     (( $#o_smart )) && { model=$PLZ_MODEL_SMART; thinking= }
 
-    # ---- answer mode: stdin is a pipe, not a terminal --------------------
+    # ---- pipe modes: stdin is a pipe, not a terminal ----------------------
+    # Explain mode: no text, or -e. Answer mode: text without -e.
     if [[ ! -t 0 ]]; then
-        local input question="${*:-Explain this.}"
+        local input ctx=""
         input=$(cat)
-        _plz_request "$_PLZ_SYS_ANSWER" "$question"$'\n\n'"$input" "$model" "$thinking"
+        (( $#o_context )) && ctx=$'\n\n'"$(_plz_context)"
+        if (( $#o_explain )) || [[ -z "$*" ]]; then
+            local focus="Explain this."
+            [[ -n "$*" ]] && focus="Explain this, focusing on: $*"
+            _plz_request "$_PLZ_SYS_EXPLAIN" "$focus$ctx"$'\n\n'"$input" "$model" "$thinking"
+        else
+            _plz_request "$_PLZ_SYS_ANSWER" "$*$ctx"$'\n\n'"$input" "$model" "$thinking" "$PLZ_MAX_TOKENS_ANSWER"
+        fi
         return $?
     fi
 

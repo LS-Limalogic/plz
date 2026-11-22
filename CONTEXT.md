@@ -28,9 +28,15 @@ _Avoid_: last failed command (history search implies weaker guarantees)
 The ZLE hotkey path (`Ctrl-X p`): the entire buffer is the Request, always the fast model, no flags, no explain, no context. The deliberately minimal Insertion path — full control lives in the `plz` command. The Danger Gate invariant still applies.
 _Avoid_: hotkey mode, inline mode
 
+**Pipe Mode**:
+Any path taken when stdin is a pipe. The piped input is read to EOF and sent with the user's text in one request; the reply is printed as plain text. Pipe Mode has two variants, Explain Mode and Answer Mode. Honors `-s` (smart model) and `-c` (context appended to the user's text, before the piped input). Produces no Generated Command, so nothing is inserted, gated, or logged.
+
+**Explain Mode**:
+The Pipe Mode variant that explains the piped input in a few short sentences. Selected when there is no text after `plz`, or when `-e` is given; with `-e`, any text is a focus question. In Pipe Mode, `-e` means "force Explain Mode".
+_Avoid_: summary mode
+
 **Answer Mode**:
-The path taken when stdin is a pipe: the piped input plus optional question is answered in plain text. Honors `-s` (smart model) and `-c` (appended context); `-e` is meaningless here. Produces no Generated Command, so nothing is inserted, gated, or logged.
-_Avoid_: explain mode (collides with the `-e` flag)
+The Pipe Mode variant that carries out the user's text as an instruction on the piped input (summarise, convert, extract, answer a question). Selected when there is text and no `-e`. Output is plain text of any length, with its own token limit (`PLZ_MAX_TOKENS_ANSWER`), so it can be redirected to a file.
 
 **Usage Log**:
 An append-only archive of pairs: the raw Request as typed (for fix: the Fix Target) and the Generated Command. Records generation, not execution — constructed API prompts and appended context never enter the log.
